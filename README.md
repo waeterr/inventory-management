@@ -1,73 +1,51 @@
-# Sistem Manajemen Inventaris Perpustakaan
+# Library Inventory Management System
 
-Aplikasi inventaris perpustakaan: React + Vite frontend, NestJS backend, PostgreSQL.
+A library inventory application: React + Vite frontend, NestJS backend, PostgreSQL.
 
-Spesifikasi lengkap ada di [`docs/PRD.md`](docs/PRD.md).
+## Structure
 
-## Struktur
-
-```
-backend/    NestJS REST API di /api/v1 (Prisma + PostgreSQL)
+backend/    NestJS REST API at /api/v1 (Prisma + PostgreSQL)
 frontend/   React + Vite UI
-docs/       PRD
-```
 
-Masing-masing punya README sendiri: [`backend/README.md`](backend/README.md) dan
+Each has its own README: [`backend/README.md`](backend/README.md) and
 [`frontend/README.md`](frontend/README.md).
 
-## Menjalankan (Windows)
+## Running (Windows)
 
-Tiga hal harus hidup: PostgreSQL, backend, frontend.
+Three things must be running: PostgreSQL, backend, frontend.
 
-**1. PostgreSQL** — instance portable di `%LOCALAPPDATA%\pgsql`:
+### 1. PostgreSQL
 
 ```powershell
 & "$env:LOCALAPPDATA\pgsql\pgsql\bin\pg_ctl.exe" -D "$env:LOCALAPPDATA\pgsql\data" -l "$env:LOCALAPPDATA\pgsql\pg.log" start
-```
-
-Matikan dengan `... pg_ctl.exe -D "$env:LOCALAPPDATA\pgsql\data" stop`.
-
-**2. Backend**
-
-```powershell
+2. Backend
 cd backend
 npm install --legacy-peer-deps
-npm run start:dev      # http://localhost:3000/api/v1
-```
-
-Migrasi & seed (sekali saja, atau setelah mengubah `contract.prisma`):
-
-```powershell
-npm run contract:emit
-npm run db:update
+npx prisma contract emit
+npx prisma db update
 npm run db:seed
-```
-
-**3. Frontend**
-
-```powershell
+npm run start:dev
+API: http://localhost:3000/api/v1
+Swagger: http://localhost:3000/api/docs
+3. Frontend
 cd frontend
 npm install
-npm run dev            # http://localhost:5173
-```
-
-Masuk dengan `admin@library.local` / `Admin123!` — **ganti password ini sebelum
-dipakai sungguhan**.
-
-## Sudah selesai
-
-- **Fase 1–2** — fondasi, skema 13 tabel, autentikasi JWT dengan refresh token
-  HttpOnly yang dirotasi setiap refresh, RBAC (Administrator / Inventory Staff /
-  Viewer).
-- **Fase 3** — master data: kondisi, kategori, lokasi berjenjang.
-- **Fase 4** — CRUD inventaris: pencarian, filter, urutan, paginasi di sisi
-  server; riwayat perubahan per field; arsip/pulihkan (tanpa hapus permanen).
-- **Frontend** — login, daftar & detail inventaris, form tambah/ubah, riwayat,
-  serta halaman kategori, lokasi, dan kondisi. UI menyesuaikan diri dengan role.
-
-## Belum dikerjakan
-
-- **Fase 5** — dashboard dengan agregat nyata.
-- **Impor Excel** — dengan pratinjau dan validasi sebelum masuk (PRD melarang
-  impor tanpa pratinjau).
-- Unggah gambar barang.
+npm run dev
+UI: http://localhost:5173
+Seed Credentials
+- Email: admin@library.local
+- Password: Admin123!
+Roles
+Role	Access
+Administrator	Full access, including master data and users
+Inventory Staff	Manage inventory and import
+Viewer	Read-only
+Features
+- JWT authentication with refresh tokens (HttpOnly cookie)
+- Role-based authorization
+- Master data: categories, locations (tree), conditions
+- Inventory CRUD with search, filter, sort, pagination
+- Archive and restore, per-field change history
+- Excel import: sheet selection, preview, validation, duplicate detection, transactional confirm
+- Excel export with active filters
+- Dashboard with live aggregates
