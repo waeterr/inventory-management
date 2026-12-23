@@ -1,0 +1,242 @@
+// use prisma-8
+
+// ==================== USERS & ROLES ====================
+
+model Role {
+  id          String   @id @onCreate(uuid())
+  name        String   @unique
+  description String?
+  users       User[]
+  createdAt   DateTime @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt   DateTime @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@map("roles")
+}
+
+model User {
+  id           String    @id @onCreate(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  roleId       String    @map("role_id")
+  isActive     Boolean   @default(true) @map("is_active")
+  role         Role      @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  
+  createdInventoryItems   InventoryItem[] @relation("CreatedByUser")
+  updatedInventoryItems   InventoryItem[] @relation("UpdatedByUser")
+  uploadedImages          InventoryImage[] @relation("UploadedByUser")
+  inventoryHistories      InventoryHistory[]
+  auditLogs               AuditLog[]
+  importBatches           ImportBatch[]
+  refreshTokens           RefreshToken[]
+  
+  createdAt    DateTime  @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt    DateTime  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([roleId])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @onCreate(uuid())
+  userId    String    @map("user_id")
+  /// SHA-256 of the raw refresh token. Never store the raw token.
+  tokenHash String    @unique @map("token_hash")
+  /// Token identifier (jti claim) — lets us look the token up by hash without a full scan.
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ==================== MASTER DATA ====================
+
+model Category {
+  id          String        @id @onCreate(uuid())
+  name        String        @unique
+  description String?
+  items       InventoryItemCategory[]
+  createdAt   DateTime      @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt   DateTime      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@map("categories")
+}
+
+model Location {
+  id          String          @id @onCreate(uuid())
+  name        String
+  parentId    String?         @map("parent_id")
+  description String?
+  parent      Location?       @relation("LocationHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Location[]      @relation("LocationHierarchy")
+  items       InventoryItem[]
+  createdAt   DateTime        @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt   DateTime        @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([parentId])
+  @@map("locations")
+}
+
+model Condition {
+  id          String          @id @onCreate(uuid())
+  name        String          @unique
+  description String?
+  items       InventoryItem[]
+
+  @@map("conditions")
+}
+
+// ==================== INVENTORY ====================
+
+model InventoryItem {
+  id               String     @id @onCreate(uuid())
+  name             String
+  itemCode         String?    @map("item_code")
+  nup              String?
+  value            Decimal(precision: 18, scale: 2)?
+  brandType        String?    @map("brand_type")
+  quantity         Int
+  acquisitionDate  DateTime?  @map("acquisition_date")
+  bookDate         DateTime?  @map("book_date")
+  conditionId      String     @map("condition_id")
+  possession       String?
+  locationId       String     @map("location_id")
+  description      String?
+  label            String?
+  status           String     @default("active")
+  
+  sourceFilename   String?    @map("source_filename")
+  sourceSheet      String?    @map("source_sheet")
+  sourceRow        Int?       @map("source_row")
+  
+  createdBy        String     @map("created_by")
+  updatedBy        String?    @map("updated_by")
+  archivedAt       DateTime?  @map("archived_at")
+  
+  condition        Condition  @relation(fields: [conditionId], references: [id], onDelete: Restrict)
+  location         Location   @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  createdByUser    User       @relation("CreatedByUser", fields: [createdBy], references: [id], onDelete: Restrict)
+  updatedByUser    User?      @relation("UpdatedByUser", fields: [updatedBy], references: [id], onDelete: Restrict)
+  
+  categories       InventoryItemCategory[]
+  images           InventoryImage[]
+  histories        InventoryHistory[]
+  
+  createdAt        DateTime   @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt        DateTime   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+  @@index([conditionId])
+  @@index([locationId])
+  @@index([createdBy])
+  @@index([updatedBy])
+  @@index([itemCode])
+  @@index([nup])
+  @@index([status])
+  @@index([archivedAt])
+  @@fullTextIndex([name], name: "inventory_items_name_search")
+  @@fullTextIndex([description], name: "inventory_items_description_search")
+  @@map("inventory_items")
+}
+
+model InventoryItemCategory {
+  inventoryItemId String        @map("inventory_item_id")
+  categoryId      String        @map("category_id")
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  category        Category      @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([inventoryItemId, categoryId])
+  @@index([categoryId])
+  @@map("inventory_item_categories")
+}
+
+model InventoryImage {
+  id               String        @id @onCreate(uuid())
+  inventoryItemId  String        @map("inventory_item_id")
+  filePath         String        @map("file_path")
+  originalFilename String        @map("original_filename")
+  mimeType         String        @map("mime_type")
+  fileSize         Int           @map("file_size")
+  uploadedBy       String        @map("uploaded_by")
+  inventoryItem    InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  uploadedByUser   User          @relation("UploadedByUser", fields: [uploadedBy], references: [id], onDelete: Restrict)
+  createdAt        DateTime      @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([inventoryItemId])
+  @@index([uploadedBy])
+  @@map("inventory_images")
+}
+
+model InventoryHistory {
+  id              String        @id @onCreate(uuid())
+  inventoryItemId String        @map("inventory_item_id")
+  userId          String        @map("user_id")
+  action          String
+  oldValues       Json?         @map("old_values")
+  newValues       Json?         @map("new_values")
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt       DateTime      @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([inventoryItemId])
+  @@index([userId])
+  @@index([createdAt])
+  @@map("inventory_histories")
+}
+
+// ==================== IMPORT/EXPORT ====================
+
+model ImportBatch {
+  id           String        @id @onCreate(uuid())
+  filename     String
+  status       String
+  totalRows    Int           @map("total_rows")
+  successRows  Int           @map("success_rows")
+  failedRows   Int           @map("failed_rows")
+  skippedRows  Int           @map("skipped_rows")
+  importedBy   String        @map("imported_by")
+  completedAt  DateTime?     @map("completed_at")
+  user         User          @relation(fields: [importedBy], references: [id], onDelete: Restrict)
+  errors       ImportError[]
+  createdAt    DateTime      @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([importedBy])
+  @@index([status])
+  @@index([createdAt])
+  @@map("import_batches")
+}
+
+model ImportError {
+  id            String      @id @onCreate(uuid())
+  importBatchId String      @map("import_batch_id")
+  sourceSheet   String?     @map("source_sheet")
+  sourceRow     Int?        @map("source_row")
+  errorMessage  String      @map("error_message")
+  rowData       Json?       @map("row_data")
+  importBatch   ImportBatch @relation(fields: [importBatchId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([importBatchId])
+  @@map("import_errors")
+}
+
+// ==================== AUDIT ====================
+
+model AuditLog {
+  id         String    @id @onCreate(uuid())
+  userId     String    @map("user_id")
+  action     String
+  entityType String?   @map("entity_type")
+  entityId   String?   @map("entity_id")
+  metadata   Json?
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  createdAt  DateTime  @default(now()) @onCreate(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
